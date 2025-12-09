@@ -6,12 +6,11 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: ".5625rem", /* 9px */
-        md: ".375rem", /* 6px */
-        sm: ".1875rem", /* 3px */
+        lg: ".5625rem",
+        md: ".375rem",
+        sm: ".1875rem",
       },
       colors: {
-        // Flat / base colors (regular buttons)
         background: "hsl(var(--background) / <alpha-value>)",
         foreground: "hsl(var(--foreground) / <alpha-value>)",
         border: "hsl(var(--border) / <alpha-value>)",
@@ -81,11 +80,24 @@ export default {
           busy: "rgb(239 68 68)",
           offline: "rgb(156 163 175)",
         },
+        neon: {
+          blue: "#00f3ff",
+          pink: "#ff0055",
+          green: "#00ff9d",
+          gold: "#ffd700",
+        },
+        cyber: {
+          bg: "#050505",
+          glass: "rgba(10, 20, 30, 0.98)",
+          panel: "#0a0a10",
+        },
       },
       fontFamily: {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
+        display: ["Orbitron", "sans-serif"],
+        terminal: ["Share Tech Mono", "monospace"],
       },
       keyframes: {
         "accordion-down": {
@@ -96,10 +108,45 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        "grid-fly": {
+          from: { backgroundPosition: "0 0" },
+          to: { backgroundPosition: "0 500px" },
+        },
+        "pulse-neon": {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.5" },
+        },
+        "glow": {
+          "0%, 100%": { boxShadow: "0 0 5px currentColor" },
+          "50%": { boxShadow: "0 0 20px currentColor, 0 0 30px currentColor" },
+        },
+        "flash-red": {
+          "0%, 100%": { boxShadow: "inset 0 0 0 red" },
+          "50%": { boxShadow: "inset 0 0 50px red" },
+        },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+        "slide-up": {
+          from: { transform: "translateY(20px)", opacity: "0" },
+          to: { transform: "translateY(0)", opacity: "1" },
+        },
+        "typing-cursor": {
+          "0%, 100%": { borderColor: "transparent" },
+          "50%": { borderColor: "#00f3ff" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "grid-fly": "grid-fly 20s linear infinite",
+        "pulse-neon": "pulse-neon 2s ease-in-out infinite",
+        "glow": "glow 2s ease-in-out infinite",
+        "flash-red": "flash-red 1s infinite",
+        "fade-in": "fade-in 0.3s ease-out",
+        "slide-up": "slide-up 0.4s ease-out",
+        "typing-cursor": "typing-cursor 1s step-end infinite",
       },
     },
   },
