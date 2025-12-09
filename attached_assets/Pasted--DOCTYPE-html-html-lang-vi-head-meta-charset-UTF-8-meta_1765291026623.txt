@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBER HERO V27 - STABLE CORE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <style>
+        /* --- VISUALS --- */
+        :root { --bg: #050505; --glass: rgba(10, 20, 30, 0.98); --neon-blue: #00f3ff; --neon-pink: #ff0055; --neon-green: #00ff9d; --neon-gold: #ffd700; --text: #e0faff; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Share Tech Mono', monospace; user-select: none; }
+        body { background-color: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+        .grid-bg { position: fixed; inset: 0; background: linear-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 243, 255, 0.05) 1px, transparent 1px); background-size: 40px 40px; transform: perspective(500px) rotateX(60deg); animation: fly 20s linear infinite; z-index: -2; opacity: 0.3; }
+        @keyframes fly { from { background-position: 0 0; } to { background-position: 0 500px; } }
+        .boss-mode { animation: flashRed 1s infinite; background: radial-gradient(circle, #500 0%, #000 100%); }
+        @keyframes flashRed { 0% { box-shadow: inset 0 0 0 red; } 50% { box-shadow: inset 0 0 50px red; } 100% { box-shadow: inset 0 0 0 red; } }
+
+        /* UI */
+        .screen { display: none; width: 100%; max-width: 1400px; height: 100vh; flex-direction: column; padding: 20px; animation: fadeIn 0.3s; }
+        .screen.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .cyber-btn { background: rgba(0, 243, 255, 0.1); border: 2px solid var(--neon-blue); color: var(--neon-blue); padding: 15px; font-size: 16px; font-weight: bold; cursor: pointer; text-transform: uppercase; width: 100%; margin-bottom: 10px; display: flex; justify-content: center; align-items: center; gap: 10px; transition: 0.2s; }
+        .cyber-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 20px var(--neon-blue); }
+        .cyber-btn.red { border-color: var(--neon-pink); color: var(--neon-pink); }
+        .cyber-btn.red:hover { background: var(--neon-pink); color: #fff; }
+        .cyber-btn.green { border-color: var(--neon-green); color: var(--neon-green); }
+        .cyber-btn.green:hover { background: var(--neon-green); color: #000; }
+        .cyber-btn.gold { border-color: var(--neon-gold); color: var(--neon-gold); }
+        .cyber-btn.gold:hover { background: var(--neon-gold); color: #000; }
+
+        .input-box { background: rgba(0,0,0,0.5); border: 1px solid var(--neon-blue); padding: 15px; width: 100%; color: white; font-size: 20px; text-align: center; margin-bottom: 20px; outline: none; }
+        .dashboard { display: grid; grid-template-columns: 320px 1fr 300px; gap: 20px; height: 100%; padding-top: 20px; }
+        .panel { background: var(--glass); border: 1px solid #333; padding: 20px; display: flex; flex-direction: column; position: relative; border-radius: 5px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .avatar-circle { width: 100px; height: 100px; border-radius: 50%; border: 3px solid var(--neon-green); display: flex; justify-content: center; align-items: center; font-size: 50px; margin: 0 auto 20px; background: #000; }
+
+        .shop-item { display: flex; align-items: center; background: #111; padding: 10px; border: 1px solid #444; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+        .shop-item:hover { border-color: var(--neon-gold); background: #222; }
+
+        /* SIMULATION */
+        .sim-container { flex-grow: 1; background: #fff; color: #000; font-family: 'Arial', sans-serif; position: relative; display: flex; flex-direction: column; border-radius: 4px; overflow: hidden; }
+        .sim-content { flex-grow: 1; padding: 20px; overflow-y: auto; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .timer-bar { height: 6px; background: #333; width: 100%; }
+        .timer-fill { height: 100%; background: var(--neon-pink); width: 100%; transition: width 0.1s linear; }
+
+        /* TYPING MINI-GAME */
+        .typing-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.95); z-index: 50; display: none; flex-direction: column; justify-content: center; align-items: center; }
+        .typing-overlay.active { display: flex; }
+        .typing-cmd { font-size: 28px; color: var(--neon-green); margin-bottom: 20px; font-family: 'Courier New'; font-weight: bold; text-shadow: 0 0 10px var(--neon-green); }
+        .typing-input { background: transparent; border: none; border-bottom: 2px solid var(--neon-blue); color: white; font-size: 24px; text-align: center; outline: none; width: 80%; }
+
+        /* MODALS */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 200; display: flex; justify-content: center; align-items: center; }
+        .modal-box { width: 600px; background: #0a0a10; border: 2px solid var(--neon-blue); padding: 40px; text-align: center; position: relative; box-shadow: 0 0 50px rgba(0, 243, 255, 0.2); max-height: 90vh; overflow-y: auto; }
+        .hidden { display: none !important; }
+        .rank-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .rank-table th { color: var(--neon-green); padding: 10px; border-bottom: 1px solid #444; }
+        .rank-table td { padding: 10px; border-bottom: 1px solid #222; text-align: left; }
+        .rank-score { text-align: right; color: var(--neon-gold); font-weight: bold; }
+
+        @media (max-width: 1000px) { .dashboard { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } .sim-container { min-height: 400px; } }
+    </style>
+</head>
+<body>
+    <div class="grid-bg" id="bg-effect"></div>
+    <audio id="bgm" loop><source src="https://ia800605.us.archive.org/8/items/BladeRunner2049_201710/BladeRunner2049.mp3" type="audio/mpeg"></audio>
+
+    <div id="screen-login" class="screen active" style="justify-content: center; align-items: center;">
+        <div style="text-align: center; width: 450px;">
+            <i class="fa-solid fa-gamepad" style="font-size: 80px; color: var(--neon-blue); margin-bottom: 20px;"></i>
+            <h1 style="font-family: 'Orbitron'; font-size: 40px; color: var(--neon-blue); margin-bottom: 10px;">CYBER HERO V27</h1>
+            <p style="color: #888; margin-bottom: 30px;">STABLE CORE • NO CRASH</p>
+            <input type="text" id="inp-name" class="input-box" placeholder="NHẬP TÊN ĐIỆP VIÊN..." maxlength="12">
+            <button class="cyber-btn" onclick="login()">VÀO GAME NGAY</button>
+        </div>
+    </div>
+
+    <div id="screen-menu" class="screen" style="justify-content: center; align-items: center;">
+        <div class="panel" style="width: 500px; text-align: center; border-color: var(--neon-green);">
+            <div id="menu-avatar" class="avatar-circle"><i class="fa-solid fa-user"></i></div>
+            <h1 id="menu-name" style="font-size: 40px; margin: 10px 0;">PLAYER</h1>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 20px;">
+                <div>🏆 TOP: <span id="menu-best" style="color:var(--neon-gold)">0</span></div>
+                <div>💰 CASH: <span id="menu-money" style="color:var(--neon-blue)">0</span> $</div>
+            </div>
+            <button class="cyber-btn green" onclick="startGame()">BẮT ĐẦU NHIỆM VỤ</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="cyber-btn gold" onclick="openShopModal('items')">MUA ĐỒ</button>
+                <button class="cyber-btn gold" onclick="openShopModal('avatars')">ĐỔI SKIN</button>
+            </div>
+            <button class="cyber-btn" onclick="openLeaderboard()">BẢNG XẾP HẠNG</button>
+            <button class="cyber-btn red" onclick="resetData()">XÓA DỮ LIỆU</button>
+        </div>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div style="font-size: 20px; font-weight: bold;">LEVEL: <span id="level-display" style="color:var(--neon-green)">1/10</span></div>
+            <div><span style="color: var(--neon-gold); margin-right: 15px;">💰 <span id="game-money">0</span></span><span style="color: var(--neon-blue);">⭐ <span id="game-score">0</span></span></div>
+        </div>
+
+        <div class="dashboard">
+            <div class="panel">
+                <h3 style="color:#aaa; margin-bottom:10px">TRẠNG THÁI</h3>
+                <div style="display:flex; justify-content:space-between"><span>HP</span> <span id="txt-hp">100%</span></div>
+                <div style="height:10px; background:#333; margin-top:5px; margin-bottom:20px"><div id="bar-hp" style="width:100%; height:100%; background:var(--neon-green); transition:0.3s"></div></div>
+                <h3 style="color:var(--neon-gold); margin-bottom:10px; border-top:1px solid #333; padding-top:15px">BALO</h3>
+                <div id="inventory"></div>
+            </div>
+
+            <div class="panel" style="padding:0; border:none; position: relative;">
+                <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+                
+                <div class="sim-container">
+                    <div id="sim-content-area" style="width:100%; height:100%; display:flex; flex-direction:column"></div>
+                </div>
+
+                <div id="typing-game" class="typing-overlay">
+                    <h2 style="color:var(--neon-red); animation: pulse 0.5s infinite">VIRUS DETECTED!</h2>
+                    <p>Gõ lệnh sau để diệt virus:</p>
+                    <div id="cmd-target" class="typing-cmd">sudo kill virus</div>
+                    <input type="text" id="cmd-input" class="typing-input" oninput="checkTyping()" autocomplete="off">
+                    <div id="typing-timer" style="margin-top: 10px; color: yellow;">5.0s</div>
+                </div>
+
+                <div id="ans-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px; background:#111">
+                    <button class="cyber-btn red" style="margin:0" onclick="answer(true)">🚨 LỪA ĐẢO</button>
+                    <button class="cyber-btn green" style="margin:0" onclick="answer(false)">✅ AN TOÀN</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3 style="color:var(--neon-pink); margin-bottom:10px">MUA NHANH</h3>
+                <div id="quick-shop" style="display: grid; gap: 5px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-shop" class="modal hidden">
+        <div class="modal-box">
+            <div style="text-align:right"><i class="fa-solid fa-xmark" style="cursor:pointer" onclick="closeModal('modal-shop')"></i></div>
+            <h2 style="color:var(--neon-gold)" id="shop-title">SHOP</h2>
+            <div style="margin-bottom:20px">TÀI SẢN: <span id="shop-money-modal">0</span> $</div>
+            <div id="shop-list" style="display: grid; gap: 10px;"></div>
+        </div>
+    </div>
+
+    <div id="modal-rank" class="modal hidden">
+        <div class="modal-box">
+            <div style="text-align:right"><i class="fa-solid fa-xmark" style="cursor:pointer" onclick="closeModal('modal-rank')"></i></div>
+            <h2 style="color:var(--neon-blue); margin-bottom:20px">BẢNG XẾP HẠNG</h2>
+            <div id="rank-loading">Đang tải...</div>
+            <table class="rank-table hidden" id="rank-table">
+                <thead><tr><th>#</th><th>AGENT</th><th>XP</th></tr></thead>
+                <tbody id="rank-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="modal-result" class="modal hidden">
+        <div class="modal-box">
+            <h1 id="res-title" style="font-size:40px; margin-bottom:10px">KẾT QUẢ</h1>
+            <div id="res-icon" style="font-size:80px; margin-bottom:20px"></div>
+            <p id="res-msg" style="color:#ccc; margin-bottom:30px; font-size:18px"></p>
+            <canvas id="cert-canvas" width="600" height="400" style="width:100%; display:none; margin-bottom: 20px; border: 2px solid gold;"></canvas>
+            <button class="cyber-btn" id="res-btn">TIẾP TỤC</button>
+            <button class="cyber-btn gold hidden" id="dl-btn" onclick="downloadCert()">TẢI CHỨNG CHỈ</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. CONFIG & DATA --- */
+        const FIREBASE_CONFIG = { apiKey: "AIzaSyDo4mNI97ADuYNvscq3A35riOp7Hq3Jjp0", authDomain: "cicp-f9f07.firebaseapp.com", databaseURL: "https://cicp-f9f07-default-rtdb.firebaseio.com", projectId: "cicp-f9f07", storageBucket: "cicp-f9f07.firebasestorage.app", messagingSenderId: "499056819090", appId: "1:499056819090:web:63751c185673179a495f4b", measurementId: "G-ZDQ9Q58FWB" };
+        
+        const DATABASE = [
+            { type: "fake", html: `<div class="sim-content"><h3>⚠️ CẢNH BÁO BẢO MẬT</h3><p>Tài khoản của bạn đã bị khóa. Vui lòng đăng nhập lại để mở khóa.</p><button style="background:red; color:white; padding:10px">MỞ KHÓA NGAY</button></div>`, hint: "Đường link lạ yêu cầu đăng nhập là Phishing." },
+            { type: "real", html: `<div class="sim-content" style="background:#e8f5e9"><h3 style="color:green">Vietcombank</h3><p>TK 007xxx biến động +5.000.000 VND. ND: Luong thang 12.</p></div>`, hint: "Tin nhắn SMS Brandname biến động số dư là thật." },
+            { type: "fake", html: `<div class="sim-content"><h3>Telegram: Việc nhẹ lương cao</h3><p>Tuyển CTV chốt đơn Shopee, hoa hồng 20%. Nạp trước 500k để nhận đơn.</p></div>`, hint: "Chiêu trò tuyển dụng lừa đảo nạp tiền." },
+            { type: "fake", html: `<div class="sim-content"><h3>Zalo: Em gái mưa</h3><p>Anh ơi, em chuyển nhầm 20tr vào tk anh. Anh chuyển lại vào số này giúp em nhé...</p></div>`, hint: "Lừa đảo chuyển nhầm tiền. Tuyệt đối không tự chuyển lại." },
+            { type: "fake", html: `<div class="sim-content"><h3>Bộ Công An</h3><p>Bạn liên quan đến đường dây rửa tiền. Tải app 'BaoMat.apk' để khai báo.</p></div>`, hint: "Cơ quan chức năng không làm việc qua App lạ hay MXH." },
+            { type: "real", html: `<div class="sim-content"><h3>Google Security</h3><p>Đăng nhập mới trên thiết bị Windows. Có phải là bạn không?</p></div>`, hint: "Cảnh báo bảo mật chuẩn từ Google." },
+            { type: "fake", html: `<div class="sim-content"><h3>Shopee Tặng Quà</h3><p>Chúc mừng bạn trúng iPhone 15. Vui lòng thanh toán 50k phí vận chuyển.</p></div>`, hint: "Lừa đảo phí vận chuyển (Ship COD)." },
+            { type: "fake", html: `<div class="sim-content"><h3>Wifi Sân Bay</h3><p>Đăng nhập bằng tài khoản Facebook để sử dụng Wifi miễn phí tốc độ cao.</p></div>`, hint: "Wifi giả mạo (Evil Twin) để đánh cắp tài khoản." },
+            { type: "fake", html: `<div class="sim-content"><h3>Binance VIP</h3><p>Cơ hội đầu tư x100 lần. Cam kết lãi suất 50%/ngày. Bảo toàn vốn.</p></div>`, hint: "Lừa đảo tiền ảo mô hình Ponzi." },
+            { type: "fake", html: `<div class="sim-content"><h3>Messenger</h3><p>Mày lộ clip nóng rồi nè, vào xem đi: bit.ly/hot-clip-xxx</p></div>`, hint: "Link chứa mã độc/virus." }
+        ];
+
+        const ITEMS = [ { id: 'heal', name: 'HỒI MÁU', price: 100, icon: 'fa-heart-pulse', color: 'var(--neon-pink)', type: 'hp' }, { id: 'shield', name: 'KHIÊN', price: 200, icon: 'fa-shield-halved', color: 'var(--neon-blue)', type: 'item' }, { id: 'freeze', name: 'ĐÓNG BĂNG', price: 300, icon: 'fa-snowflake', color: 'white', type: 'item' } ];
+        const AVATARS = [ { id: 'hacker', name: 'HACKER', price: 0, icon: 'fa-user-secret' }, { id: 'robot', name: 'CYBORG', price: 1000, icon: 'fa-robot' }, { id: 'ninja', name: 'SHADOW', price: 2000, icon: 'fa-user-ninja' }, { id: 'alien', name: 'ALIEN', price: 5000, icon: 'fa-reddit-alien' } ];
+
+        let db=null, isOnline=false;
+        let player = { name: "Agent", best: 0, money: 500, items: { shield: 0, freeze: 0 }, avatar: 'hacker', unlockedAvatars: ['hacker'] };
+        let game = { level: 1, score: 0, hp: 100, timer: null, timeLeft: 15, current: null, isFrozen: false, questionPool: [], mode: 'quiz' };
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        try { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.database(); db.ref(".info/connected").on("value", s => isOnline = s.val()); } catch(e){}
+
+        /* --- SOUND --- */
+        function sfx(t) {
+            if(audioCtx.state==='suspended') audioCtx.resume();
+            const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+            o.connect(g); g.connect(audioCtx.destination);
+            const now=audioCtx.currentTime;
+            if(t==='click'){ o.frequency.setValueAtTime(400,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.1); o.start(now); o.stop(now+0.1); }
+            if(t==='win'){ o.frequency.setValueAtTime(600,now); o.frequency.linearRampToValueAtTime(1200,now+0.2); g.gain.setValueAtTime(0.1,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.4); o.start(now); o.stop(now+0.4); }
+            if(t==='lose'){ o.type='sawtooth'; o.frequency.setValueAtTime(150,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.3); o.start(now); o.stop(now+0.3); }
+            if(t==='alarm'){ o.type='square'; o.frequency.setValueAtTime(800,now); o.frequency.linearRampToValueAtTime(400,now+0.5); g.gain.setValueAtTime(0.2,now); o.start(now); o.stop(now+0.5); }
+        }
+
+        /* --- CORE LOGIC --- */
+        function load() { let d=localStorage.getItem('v27'); if(d) player=JSON.parse(d); updateUI(); }
+        function save() { localStorage.setItem('v27', JSON.stringify(player)); }
+        function login() { 
+            let n=document.getElementById('inp-name').value.trim(); if(n) player.name=n; 
+            load(); document.getElementById('bgm').play().catch(e=>{}); switchScreen('screen-menu'); 
+        }
+        function switchScreen(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        /* --- GAMEPLAY FLOW --- */
+        function startGame() {
+            game.level=1; game.score=0; game.hp=100; game.isFrozen=false;
+            game.questionPool = [...DATABASE].sort(()=>Math.random()-0.5); // Shuffle questions
+            updateUI(); renderShop('quick-shop', ITEMS); nextLevel(); switchScreen('screen-game');
+        }
+
+        function nextLevel() {
+            closeModal('modal-result'); clearInterval(game.timer); game.isFrozen=false;
+            document.getElementById('typing-game').classList.remove('active'); // Reset Typing UI
+            document.getElementById('bg-effect').classList.remove('boss-mode'); // Reset Boss BG
+            
+            // WIN CONDITION
+            if (game.level > 10) return gameWin();
+
+            // BOSS LEVEL (5 & 10)
+            if (game.level % 5 === 0) { startBossBattle(); return; }
+
+            // TYPING GAME (Random 20%)
+            if (Math.random() < 0.2) { startTypingGame(); return; }
+
+            // NORMAL QUIZ
+            game.mode = 'quiz';
+            // Refill pool if empty (Infinite mode logic)
+            if (game.questionPool.length === 0) game.questionPool = [...DATABASE].sort(()=>Math.random()-0.5);
+            
+            game.current = game.questionPool.pop();
+            document.getElementById('sim-content-area').innerHTML = game.current.html;
+            game.timeLeft = 15; startTimer(); updateUI();
+        }
+
+        function startBossBattle() {
+            game.mode = 'quiz';
+            document.getElementById('bg-effect').classList.add('boss-mode');
+            sfx('alarm');
+            game.current = { type: 'fake', html: `<div class="sim-content" style="color:red"><h1>⚠️ BOSS: DARK WEB</h1><i class="fa-solid fa-skull" style="font-size:60px"></i><p>Ta đã chiếm quyền kiểm soát hệ thống. Bấm vào nút đỏ để khôi phục!</p></div>`, hint: "Cảnh báo giả mạo. Đừng nghe theo Hacker." };
+            document.getElementById('sim-content-area').innerHTML = game.current.html;
+            game.timeLeft = 10; startTimer(); updateUI();
+        }
+
+        function startTypingGame() {
+            game.mode = 'typing';
+            document.getElementById('typing-game').classList.add('active');
+            const commands = ["sudo kill virus", "rm -rf trojan.exe", "firewall enable", "system restore"];
+            game.cmd = commands[Math.floor(Math.random()*commands.length)];
+            document.getElementById('cmd-target').innerText = game.cmd;
+            document.getElementById('cmd-input').value = "";
+            document.getElementById('cmd-input').focus();
+            
+            game.timeLeft = 8;
+            game.timer = setInterval(() => {
+                game.timeLeft -= 0.1;
+                document.getElementById('typing-timer').innerText = game.timeLeft.toFixed(1) + "s";
+                if(game.timeLeft <= 0) {
+                    clearInterval(game.timer);
+                    document.getElementById('typing-game').classList.remove('active');
+                    game.hp -= 20; sfx('lose');
+                    showResult(false, "BẠN ĐÃ GÕ QUÁ CHẬM!");
+                }
+            }, 100);
+        }
+
+        function checkTyping() {
+            if (document.getElementById('cmd-input').value === game.cmd) {
+                clearInterval(game.timer);
+                document.getElementById('typing-game').classList.remove('active');
+                game.score += 200; sfx('win');
+                showResult(true, "ĐÃ DIỆT VIRUS THÀNH CÔNG!");
+            }
+        }
+
+        function startTimer() {
+            const bar = document.getElementById('timer-fill');
+            bar.style.background = "var(--neon-pink)";
+            game.timer = setInterval(() => {
+                if(!game.isFrozen) {
+                    game.timeLeft -= 0.1;
+                    bar.style.width = (game.timeLeft/15*100) + "%";
+                    if(game.timeLeft <= 0) { clearInterval(game.timer); showResult(false, "HẾT GIỜ!"); }
+                }
+            }, 100);
+        }
+
+        function answer(isFake) {
+            if (game.mode !== 'quiz') return;
+            clearInterval(game.timer);
+            const correct = (isFake && game.current.type === 'fake') || (!isFake && game.current.type === 'real');
+            if (correct) {
+                let bonus = Math.floor(game.timeLeft * 10);
+                game.score += 100 + bonus; player.money += 50; sfx('win');
+                showResult(true, `CHÍNH XÁC! +${100+bonus} XP`);
+            } else {
+                if (player.items.shield > 0) { player.items.shield--; sfx('win'); showResult(true, "KHIÊN ĐÃ ĐỠ ĐÒN!"); }
+                else { game.hp -= 30; sfx('lose'); showResult(false, "SAI RỒI! MẤT MÁU."); }
+            }
+            save(); updateUI();
+        }
+
+        function showResult(win, msg) {
+            const m = document.getElementById('modal-result'); m.classList.remove('hidden');
+            document.getElementById('dl-btn').classList.add('hidden');
+            document.getElementById('cert-canvas').style.display = 'none';
+            document.getElementById('res-title').innerText = win ? "THÀNH CÔNG" : "THẤT BẠI";
+            document.getElementById('res-title').style.color = win ? "var(--neon-green)" : "var(--neon-pink)";
+            document.getElementById('res-icon').innerHTML = win ? "😎" : "💀";
+            document.getElementById('res-msg').innerHTML = win ? msg : `${msg}<br>Gợi ý: ${game.current ? game.current.hint : ''}`;
+            
+            let btn = document.getElementById('res-btn');
+            if (game.hp <= 0) {
+                document.getElementById('res-title').innerText = "GAME OVER";
+                btn.innerText = "VỀ MENU";
+                btn.onclick = () => { if(game.score>player.best){player.best=game.score; if(isOnline)cloudSave(true);} save(); switchScreen('screen-menu'); closeModal('modal-result'); };
+            } else {
+                btn.innerText = "TIẾP TỤC";
+                btn.onclick = () => { game.level++; nextLevel(); };
+            }
+        }
+
+        function gameWin() {
+            const m = document.getElementById('modal-result'); m.classList.remove('hidden');
+            document.getElementById('res-title').innerText = "PHÁ ĐẢO!";
+            document.getElementById('res-icon').innerHTML = "🏆";
+            document.getElementById('res-msg').innerText = "CHÚC MỪNG! BẠN LÀ HUYỀN THOẠI.";
+            
+            // Draw Cert
+            const c = document.getElementById('cert-canvas'); const x = c.getContext('2d');
+            c.style.display='block'; x.fillStyle="#111"; x.fillRect(0,0,600,400); x.lineWidth=10; x.strokeStyle="gold"; x.strokeRect(0,0,600,400);
+            x.fillStyle="white"; x.font="30px Arial"; x.textAlign="center"; x.fillText("CHỨNG CHỈ CYBER HERO",300,100);
+            x.fillStyle="#00f3ff"; x.font="bold 50px Courier"; x.fillText(player.name.toUpperCase(),300,200);
+            x.fillStyle="white"; x.font="20px Arial"; x.fillText(`Score: ${game.score} XP`,300,300);
+
+            document.getElementById('dl-btn').classList.remove('hidden');
+            let btn = document.getElementById('res-btn');
+            btn.innerText = "VỀ MENU";
+            btn.onclick = () => { if(game.score>player.best){player.best=game.score; if(isOnline)cloudSave(true);} player.money+=1000; save(); switchScreen('screen-menu'); closeModal('modal-result'); };
+        }
+
+        function downloadCert() { const l=document.createElement('a'); l.download='cert.png'; l.href=document.getElementById('cert-canvas').toDataURL(); l.click(); }
+
+        /* --- 5. UI & SHOP & LEADERBOARD --- */
+        function updateUI() {
+            const icon = AVATARS.find(a=>a.id===player.avatar).icon;
+            document.getElementById('menu-avatar').innerHTML = `<i class="fa-solid ${icon}"></i>`;
+            document.getElementById('menu-name').innerText = player.name;
+            document.getElementById('menu-best').innerText = player.best;
+            document.getElementById('menu-money').innerText = player.money;
+            document.getElementById('level-display').innerText = `${game.level}/10`;
+            document.getElementById('game-score').innerText = game.score;
+            document.getElementById('game-money').innerText = player.money;
+            document.getElementById('txt-hp').innerText = game.hp + "%";
+            document.getElementById('bar-hp').style.width = game.hp + "%";
+            document.getElementById('bar-hp').style.background = game.hp < 30 ? "red" : "var(--neon-green)";
+
+            let inv = "";
+            if(player.items.shield>0) inv+=`<div class="cyber-btn" style="font-size:12px;padding:5px">🛡️ KHIÊN (${player.items.shield})</div>`;
+            if(player.items.freeze>0) inv+=`<div class="cyber-btn" style="font-size:12px;padding:5px" onclick="useFreeze()">❄️ BĂNG (${player.items.freeze})</div>`;
+            document.getElementById('inventory').innerHTML = inv;
+        }
+
+        function openShopModal(type) {
+            const list = type === 'items' ? ITEMS : AVATARS;
+            document.getElementById('shop-title').innerText = type==='items'?"CHỢ ĐEN":"SKIN SHOP";
+            document.getElementById('shop-money-modal').innerText = player.money;
+            const con = document.getElementById('shop-list'); con.innerHTML = "";
+            list.forEach(i => {
+                let btn="MUA", owned="";
+                if(type==='avatars' && player.unlockedAvatars.includes(i.id)) { btn = player.avatar===i.id?"ĐANG DÙNG":"TRANG BỊ"; owned="owned"; }
+                con.innerHTML += `<div class="shop-item ${owned}" onclick="buy('${type}','${i.id}')"><i class="fa-solid ${i.icon}" style="font-size:24px;color:${i.color||'white'};margin-right:15px"></i><div style="flex:1"><b>${i.name}</b><br><small style="color:gold">${i.price}$</small></div><button class="cyber-btn" style="width:auto;font-size:10px;padding:5px">${btn}</button></div>`;
+            });
+            document.getElementById('modal-shop').classList.remove('hidden');
+        }
+
+        function renderShop(id, list) {
+            document.getElementById(id).innerHTML = list.map(i => `<div class="shop-item" onclick="buy('items','${i.id}')"><i class="fa-solid ${i.icon}" style="font-size:20px;color:${i.color};margin-right:10px"></i><div style="flex:1"><b>${i.name}</b><br><small style="color:gold">${i.price}$</small></div><button class="cyber-btn" style="width:auto;font-size:10px;padding:5px">MUA</button></div>`).join('');
+        }
+
+        function buy(type, id) {
+            if (type === 'items') {
+                const i = ITEMS.find(x => x.id === id);
+                if (player.money >= i.price) {
+                    if (i.type === 'hp') { if(game.hp>=100) return alert("Đầy máu!"); game.hp = Math.min(100, game.hp+30); }
+                    else player.items[id]++;
+                    player.money -= i.price; sfx('click'); save(); updateUI();
+                    if(!document.getElementById('modal-shop').classList.contains('hidden')) openShopModal('items');
+                } else alert("Thiếu tiền!");
+            } else {
+                const a = AVATARS.find(x => x.id === id);
+                if (player.unlockedAvatars.includes(id)) { player.avatar=id; save(); updateUI(); openShopModal('avatars'); }
+                else if (player.money >= a.price) { player.money-=a.price; player.unlockedAvatars.push(id); player.avatar=id; sfx('click'); save(); updateUI(); openShopModal('avatars'); }
+                else alert("Thiếu tiền!");
+            }
+        }
+
+        function useFreeze() { if(player.items.freeze>0 && !game.isFrozen) { player.items.freeze--; game.isFrozen=true; document.getElementById('timer-fill').style.background="var(--neon-blue)"; updateUI(); } }
+        
+        async function cloudSave(silent){ if(!isOnline) return !silent && alert("No Internet"); try{await db.ref('users/'+player.name).set(player);!silent && alert("Saved!");}catch(e){} }
+        
+        async function openLeaderboard() {
+            document.getElementById('modal-rank').classList.remove('hidden');
+            const tb = document.getElementById('rank-body'); tb.innerHTML = "";
+            document.getElementById('rank-loading').classList.remove('hidden');
+            document.getElementById('rank-table').classList.add('hidden');
+            let data = [];
+            let MOCK = [{name: "ZeroCool", best: 9999}, {name: "MrRobot", best: 8000}, {name: player.name, best: player.best}];
+            if(isOnline) { try { const s = await db.ref('users').orderByChild('best').limitToLast(10).once('value'); s.forEach(c=>data.push(c.val())); } catch(e){ data=MOCK; } } else data=MOCK;
+            data.sort((a,b)=>(b.best||0)-(a.best||0));
+            document.getElementById('rank-loading').classList.add('hidden'); document.getElementById('rank-table').classList.remove('hidden');
+            data.forEach((p,i)=>tb.innerHTML+=`<tr class="${p.name===player.name?'rank-me':''}"><td>#${i+1}</td><td>${p.name}</td><td class="rank-score">${p.best||0}</td></tr>`);
+        }
+
+        function resetData(){ if(confirm("Reset?")){ localStorage.removeItem('v27'); location.reload(); } }
+        load();
+    </script>
+</body>
+</html>
