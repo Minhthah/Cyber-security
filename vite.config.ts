@@ -31,10 +31,21 @@ export default defineConfig({
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
   },
+  // <-- ADDED proxy so front-end /api calls route to backend:5000
   server: {
     fs: {
       strict: true,
       deny: ["**/.*"],
+    },
+    proxy: {
+      // proxy all /api/... requests to the backend running on port 5000
+      "/api": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+        secure: false,
+        // If your backend does NOT expect the /api prefix, uncomment rewrite:
+        // rewrite: (path) => path.replace(/^\/api/, "")
+      },
     },
   },
 });
